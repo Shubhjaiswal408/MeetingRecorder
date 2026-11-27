@@ -101,19 +101,27 @@ static String _sttOnce(const String& path) {
     uint32_t fileSize = file.size();
     Serial.printf("[STT] File size: %u bytes\n", fileSize);
 
+    // Custom endpoint speaks the OpenAI /audio/transcriptions dialect
+    // (field "model", Bearer auth).  Default is ElevenLabs Scribe.
+    bool custom = useCustomStt();
+
     HTTPClient http;
-    http.begin(EL_STT_URL);
+    http.begin(custom ? sttUrl : String(EL_STT_URL));
     http.setTimeout(180000);   // 3 min — large bodies + long thinking
     http.setReuse(false);
-    http.addHeader("xi-api-key", elApiKey);
+    if (custom) {
+        if (elApiKey.length() > 0) http.addHeader("Authorization", "Bearer " + elApiKey);
+    } else {
+        http.addHeader("xi-api-key", elApiKey);
+    }
 
     String boundary = "----ESP32Bound";
     http.addHeader("Content-Type", "multipart/form-data; boundary=" + boundary);
 
     String head =
         "--" + boundary + "\r\n"
-        "Content-Disposition: form-data; name=\"model_id\"\r\n\r\n"
-        "scribe_v1\r\n"
+        "Content-Disposition: form-data; name=\"" + String(custom ? "model" : "model_id") + "\"\r\n\r\n"
+        + (custom ? activeSttModel() : String("scribe_v1")) + "\r\n"
         "--" + boundary + "\r\n"
         "Content-Disposition: form-data; name=\"file\"; filename=\"audio.wav\"\r\n"
         "Content-Type: audio/wav\r\n\r\n";
@@ -144,7 +152,7 @@ static String _sttOnce(const String& path) {
 
 // ─── transcribeAudio (public, with retry) ────────────────────────────────────
 String transcribeAudio(const String& path) {
-    if (elApiKey.length() < 10) {
+    if (!useCustomStt() && elApiKey.length() < 10) {
         Serial.println("[STT] No ElevenLabs API key — visit Setup page.");
         return "[No ElevenLabs API key configured]";
     }
@@ -182,7 +190,7 @@ static String _gptCallOnce(const String& sys, const String& user,
     // gpt-4o-mini — cheaper + faster.  With our 3-pass pipeline
     // (write → review → fact-check) we get production quality without
     // the gpt-4o premium.
-    body += "{\"model\":\"gpt-4o-mini\",\"messages\":[";
+    body += "{\"model\":\"" + jsonEscape(activeLlmModel()) + "\",\"messages\":[";
     body += "{\"role\":\"system\",\"content\":\"";
     body += jsonEscape(sys);
     body += "\"},{\"role\":\"user\",\"content\":\"";
@@ -193,11 +201,12 @@ static String _gptCallOnce(const String& sys, const String& user,
     body += "}";
 
     HTTPClient http;
-    http.begin(OPENAI_URL);
+    http.begin(activeLlmUrl());
     http.setTimeout(timeoutMs);
     http.setReuse(false);
     http.addHeader("Content-Type",  "application/json");
-    http.addHeader("Authorization", "Bearer " + openaiApiKey);
+    if (openaiApiKey.length() > 0)
+        http.addHeader("Authorization", "Bearer " + openaiApiKey);
 
     int    code = http.POST(body);
     String resp = http.getString();
@@ -218,7 +227,7 @@ static String _gptCallOnce(const String& sys, const String& user,
 // ─── _gptCallRetry (internal, with 3-attempt + WiFi-bounce retry) ────────────
 static String _gptCallRetry(const String& sys, const String& user,
                             int maxTokens, int timeoutMs) {
-    if (openaiApiKey.length() < 10) {
+    if (!useCustomLlm() && openaiApiKey.length() < 10) {
         Serial.println("[GPT] No OpenAI API key — visit Setup page.");
         return "[No OpenAI API key configured — visit Setup page]";
     }

@@ -491,6 +491,17 @@ body{height:100%;height:100dvh;overflow:hidden;-webkit-overflow-scrolling:touch;
     </div>
 
     <div class="s-sec">
+      <div class="s-lbl">Custom Endpoints (optional)</div>
+      <div class="fgrp">
+        <div class="frow"><div class="flbl">STT URL</div><input class="finp" id="cSTTU" type="text" placeholder="http://192.168.1.10:8000/v1/audio/transcriptions"></div>
+        <div class="frow"><div class="flbl">STT model</div><input class="finp" id="cSTTM" type="text" placeholder="whisper-1"></div>
+        <div class="frow"><div class="flbl">LLM URL</div><input class="finp" id="cLLMU" type="text" placeholder="http://192.168.1.10:8080/v1/chat/completions"></div>
+        <div class="frow"><div class="flbl">LLM model</div><input class="finp" id="cLLMM" type="text" placeholder="gpt-4o-mini"></div>
+      </div>
+      <div style="font-size:12px;opacity:.65;margin-top:6px">Leave blank to use ElevenLabs / OpenAI. Any OpenAI-compatible server works (whisper.cpp, faster-whisper, llama.cpp, Ollama, LM Studio). The API keys above are sent as a Bearer token if set.</div>
+    </div>
+
+    <div class="s-sec">
       <div class="s-lbl">Timezone</div>
       <div class="fgrp">
         <div class="frow">
@@ -1165,13 +1176,27 @@ function pickWifi(ssid){
 /* ── Settings ───────────────────────── */
 function loadCfg(){
   ['cSSID','cPass','cEL','cOAI'].forEach(function(id){document.getElementById(id).value=''});
+  loadEndpoints();
 }
+function loadEndpoints(){
+  fetch('/api/config').then(function(r){return r.json()}).then(function(c){
+    document.getElementById('cSTTU').value=c.stt_url||'';
+    document.getElementById('cSTTM').value=c.stt_model||'';
+    document.getElementById('cLLMU').value=c.llm_url||'';
+    document.getElementById('cLLMM').value=c.llm_model||'';
+  }).catch(function(){});
+}
+document.addEventListener('DOMContentLoaded',loadEndpoints);
 async function saveCfg(){
   var p=new URLSearchParams();
   p.append('ssid',document.getElementById('cSSID').value);
   p.append('pass',document.getElementById('cPass').value);
   p.append('el_key',document.getElementById('cEL').value);
   p.append('openai_key',document.getElementById('cOAI').value);
+  p.append('stt_url',document.getElementById('cSTTU').value);
+  p.append('stt_model',document.getElementById('cSTTM').value);
+  p.append('llm_url',document.getElementById('cLLMU').value);
+  p.append('llm_model',document.getElementById('cLLMM').value);
   p.append('tz_min',document.getElementById('cTZ').value);
   try{
     var r=await fetch('/api/config',{method:'POST',body:p});

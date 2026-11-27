@@ -86,10 +86,25 @@ static void handleApiStop() {
 
 // ─── POST /api/config ────────────────────────────────────────────────────────
 static void handleApiConfig() {
-    if (server.method() != HTTP_POST) {
-        server.send(405, "text/plain", "POST only");
+    if (server.method() == HTTP_GET) {
+        // Only the non-secret bits — keys are never echoed back.
+        String out = "{\"stt_url\":\""   + jsonEscape(sttUrl)   + "\","
+                      "\"stt_model\":\"" + jsonEscape(sttModel) + "\","
+                      "\"llm_url\":\""   + jsonEscape(llmUrl)   + "\","
+                      "\"llm_model\":\"" + jsonEscape(llmModel) + "\"}";
+        server.send(200, "application/json", out);
         return;
     }
+    if (server.method() != HTTP_POST) {
+        server.send(405, "text/plain", "GET/POST only");
+        return;
+    }
+
+    // Endpoint overrides — blank means "back to the cloud default"
+    if (server.hasArg("stt_url"))   { sttUrl   = server.arg("stt_url");   sttUrl.trim();   }
+    if (server.hasArg("stt_model")) { sttModel = server.arg("stt_model"); sttModel.trim(); }
+    if (server.hasArg("llm_url"))   { llmUrl   = server.arg("llm_url");   llmUrl.trim();   }
+    if (server.hasArg("llm_model")) { llmModel = server.arg("llm_model"); llmModel.trim(); }
     String ssid = server.arg("ssid");
     String pass = server.arg("pass");
     String el   = server.arg("el_key");
@@ -471,6 +486,7 @@ void startWebServer() {
     server.on("/api/start",          HTTP_POST, handleApiStart);
     server.on("/api/stop",           HTTP_POST, handleApiStop);
     server.on("/api/config",         HTTP_POST, handleApiConfig);
+    server.on("/api/config",         HTTP_GET,  handleApiConfig);
     server.on("/api/history",            HTTP_GET,  handleApiHistory);
     server.on("/api/history/delete",     HTTP_POST, handleApiHistoryDelete);
     server.on("/api/history/regenerate", HTTP_POST, handleApiHistoryRegenerate);

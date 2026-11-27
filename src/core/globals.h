@@ -58,6 +58,25 @@ extern String wifiPass;
 extern String elApiKey;
 extern String openaiApiKey;
 
+// Optional self-hosted endpoints (empty = use the default cloud APIs).
+// sttUrl  -> OpenAI-compatible /v1/audio/transcriptions (whisper.cpp,
+//            faster-whisper-server, speaches, etc.)
+// llmUrl  -> OpenAI-compatible /v1/chat/completions (llama.cpp, Ollama,
+//            LM Studio, Open WebUI, vLLM ...)
+extern String sttUrl;
+extern String sttModel;
+extern String llmUrl;
+extern String llmModel;
+
+#define DEFAULT_STT_MODEL  "whisper-1"
+#define DEFAULT_LLM_MODEL  "gpt-4o-mini"
+
+inline bool   useCustomStt()    { return sttUrl.length() > 0; }
+inline bool   useCustomLlm()    { return llmUrl.length() > 0; }
+inline String activeLlmUrl()    { return useCustomLlm() ? llmUrl : String(OPENAI_URL); }
+inline String activeLlmModel()  { return llmModel.length() ? llmModel : String(DEFAULT_LLM_MODEL); }
+inline String activeSttModel()  { return sttModel.length() ? sttModel : String(DEFAULT_STT_MODEL); }
+
 // ─── Meeting state ────────────────────────────────────────────────────────────
 extern volatile bool meetingActive;
 extern volatile bool finalStop;

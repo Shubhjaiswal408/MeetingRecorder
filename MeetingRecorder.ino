@@ -58,6 +58,12 @@ String wifiPass     = "";
 String elApiKey     = "";
 String openaiApiKey = "";
 
+// Self-hosted endpoint overrides (blank = cloud defaults)
+String sttUrl   = "";
+String sttModel = "";
+String llmUrl   = "";
+String llmModel = "";
+
 // AP hotspot credentials (runtime — loaded from config.json, changeable in UI)
 String apSSID = AP_SSID_DEFAULT;
 String apPass = AP_PASS_DEFAULT;

@@ -49,11 +49,12 @@
 // ─────────────────────────────────────────────────────────────────
 static String _chatOnce(const String& body) {
     HTTPClient http;
-    http.begin(OPENAI_URL);
+    http.begin(activeLlmUrl());
     http.setReuse(false);          // ← was missing; caused HTTP -1 on reuse
     http.setTimeout(150000);       // 2.5 min — large bodies + 16 K-token reply
     http.addHeader("Content-Type",  "application/json");
-    http.addHeader("Authorization", "Bearer " + openaiApiKey);
+    if (openaiApiKey.length() > 0)
+        http.addHeader("Authorization", "Bearer " + openaiApiKey);
 
     Serial.printf("[CHAT] POST %d chars\n", body.length());
     int    code = http.POST(body);
@@ -96,7 +97,7 @@ String askAboutSummary(const String& question,
                        const String& meetingDir) {
 
     // ── 1. Guards ──────────────────────────────────────────────────
-    if (openaiApiKey.isEmpty())
+    if (!useCustomLlm() && openaiApiKey.isEmpty())
         return CHAT_ERR "OpenAI API key not configured — visit Settings.";
 
     // Snapshot shared state under lock so processTask can't realloc
@@ -199,7 +200,7 @@ String askAboutSummary(const String& question,
 
     // ── 3. Build request body ──────────────────────────────────────
     // gpt-4o-mini — fast + cheap for interactive chat.
-    String body = "{\"model\":\"gpt-4o-mini\",\"max_tokens\":" + String(CHAT_MAX_TOKENS) + ","
+    String body = "{\"model\":\"" + jsonEscape(activeLlmModel()) + "\",\"max_tokens\":" + String(CHAT_MAX_TOKENS) + ","
                   "\"temperature\":0.2,\"messages\":[";
     body += "{\"role\":\"system\",\"content\":\"" + jsonEscape(sys) + "\"}";
 
